@@ -72,17 +72,21 @@ const ICONS = {
   sparkles: 'sparkles', share: 'share-outline', download: 'download-outline', windows: 'logo-windows', reorder: 'reorder-three',
 };
 const skipShape = (
-  <>
-    <path d="M3 5.2c0-1.1 1.2-1.8 2.2-1.2l11 6.8a1.4 1.4 0 0 1 0 2.4L5.2 20c-1 .6-2.2-.1-2.2-1.2z" />
-    <rect x="18" y="4" width="3" height="16" rx="1.25" />
-  </>
+  <path
+    d="M5.5 5.5 13.5 12 5.5 18.5M18.5 5.5v13"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  />
 );
 const transportShapes = {
-  play: <path d="M6 4.7c0-1.2 1.3-1.9 2.3-1.3l12 7.3a1.5 1.5 0 0 1 0 2.6l-12 7.3c-1 .6-2.3-.1-2.3-1.3z" />,
+  play: <path d="M8.75 4.95 18.8 10.75Q20.95 12 18.8 13.25L8.75 19.05Q6.5 20.35 6.5 17.75V6.25Q6.5 3.65 8.75 4.95Z" />,
   pause: (
     <>
-      <rect x="5.5" y="3.5" width="4.5" height="17" rx="1.5" />
-      <rect x="14" y="3.5" width="4.5" height="17" rx="1.5" />
+      <rect x="6.25" y="4.5" width="3.5" height="15" rx="1.75" />
+      <rect x="14.25" y="4.5" width="3.5" height="15" rx="1.75" />
     </>
   ),
   next: skipShape,

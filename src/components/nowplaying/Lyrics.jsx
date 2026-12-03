@@ -1,6 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useFrame } from '../../clock.js';
-import { getSongOffset, lyricsCandidates, neteaseCandidate, pickLyrics, retryLyrics, setSongOffset, useLyrics, useSongOffset } from '../../lyrics.js';
+import { activeLineAt, getSongOffset, lyricsCandidates, neteaseCandidate, pickLyrics, retryLyrics, setSongOffset, useLyrics, useSongOffset } from '../../lyrics.js';
 import { Icon, Loading, fmt, useAsync } from '../ui.jsx';
 
 // ======================= LETRA =======================
@@ -64,11 +64,13 @@ export default memo(
     a.onSeek === b.onSeek &&
     a.variant === b.variant &&
     a.fill === b.fill &&
-    a.lines === b.lines
+    a.lines === b.lines &&
+    a.sample === b.sample
 );
 
-function Lyrics({ item, now, onSeek, variant, fill = 'word', lines: overlayLines = 3 }) {
-  const lyr = useLyrics(item, true);
+function Lyrics({ item, now, onSeek, variant, fill = 'word', lines: overlayLines = 3, sample }) {
+  const remoteLyrics = useLyrics(sample ? null : item, !sample);
+  const lyr = sample || remoteLyrics;
   const [active, setActive] = useState(-1);
   const box = useRef(null);
   const userScroll = useRef(0);
@@ -82,11 +84,10 @@ function Lyrics({ item, now, onSeek, variant, fill = 'word', lines: overlayLines
   useFrame(() => {
     if (!lines) return;
     const t = now() + 150;
-    let i = -1;
-    for (let k = 0; k < lines.length && lines[k].t <= t; k++) i = k;
+    const i = activeLineAt(lines, t);
     setActive((prev) => (prev === i ? prev : i));
     const el = fill === 'word' && box.current?.querySelector('.line.now');
-    if (el && i >= 0) {
+    if (el && i >= 0 && Number(el.dataset.i) === i) {
       if (lines[i].words && fillTimed(el, lines[i].words, t)) return;
       const end = lines[i].end ?? lines[i + 1]?.t ?? item?.duration_ms ?? lines[i].t + 4000;
       // El relleno termina un poco antes del cambio de línea para que se lea completo
@@ -165,7 +166,7 @@ function Lyrics({ item, now, onSeek, variant, fill = 'word', lines: overlayLines
           <p className="line">♪</p>
         ) : (
           lines.slice(from, to + 1).map((l, k) => (
-            <p key={from + k} className={`line ${from + k === active ? 'now' : ''}`}>
+              <p key={from + k} data-i={from + k} className={`line ${from + k === active ? 'now' : ''}`}>
               {from + k === active ? nowText(l) : l.text || '♪'}
             </p>
           ))
@@ -202,7 +203,7 @@ function Lyrics({ item, now, onSeek, variant, fill = 'word', lines: overlayLines
           Puede que esta letra no sea de esta versión
         </button>
       )}
-      {synced && <SyncControl trackId={item.id} value={songOffset} />}
+      {synced && !sample && <SyncControl trackId={item.id} value={songOffset} />}
       <div className={`lyrics ${synced ? 'synced' : ''}`} ref={box}>
         {lyr.lines.map((l, i) =>
           synced ? (
@@ -220,14 +221,14 @@ function Lyrics({ item, now, onSeek, variant, fill = 'word', lines: overlayLines
             </p>
           )
         )}
-        <p className="lyrics-src">
+        {sample ? <p className="lyrics-src">Letra de demostración</p> : <p className="lyrics-src">
           {lyr.meta?.provider === 'netease' ? 'Letra de NetEase Cloud Music' : 'Letra de LRCLIB'}
           {lyr.meta?.words && ' · palabra a palabra'}
           {lyr.meta?.source === 'manual' && ' · elegida a mano'} ·{' '}
           <button className="lyrics-fix" onClick={() => setFixing(true)}>
             ¿No cuadra? Elegir otra
           </button>
-        </p>
+        </p>}
       </div>
     </div>
   );

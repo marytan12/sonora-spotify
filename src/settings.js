@@ -27,6 +27,7 @@ export const SHORTCUTS = [
   ['shuffle', 'Aleatorio', 'S'],
   ['repeat', 'Repetir', 'R'],
   ['nowPlaying', 'Abrir o cerrar Sonando ahora', 'P'],
+  ['ambient', 'Abrir o cerrar el modo ambiente', 'A'],
   ['fullscreen', 'Pantalla completa (en Sonando ahora)', 'F'],
   ['search', 'Buscar', '/'],
 ];
@@ -78,7 +79,11 @@ function sanitize(p) {
   n.homeOrder = [...order, ...known.filter((k) => !order.includes(k))];
   n.homeHidden = Array.isArray(n.homeHidden) ? n.homeHidden.filter((k) => known.includes(k)) : [];
   const keys = {};
-  for (const [k, , d] of SHORTCUTS) keys[k] = typeof n.keys?.[k] === 'string' ? n.keys[k] : d;
+  for (const [k, , d] of SHORTCUTS) {
+    const assigned = n.keys?.[k];
+    const ambientConflict = k === 'ambient' && Object.values(n.keys || {}).includes(d);
+    keys[k] = typeof assigned === 'string' ? assigned : ambientConflict ? '' : d;
+  }
   n.keys = keys;
   return n;
 }

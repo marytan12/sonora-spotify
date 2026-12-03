@@ -80,6 +80,7 @@ export function analyze(tracks = [], artists = [], recent = []) {
     style,
     moments,
     topMoment,
+    recentCount: recent.length,
     onRepeat: onRepeat && onRepeat.n > 1 ? onRepeat : null,
     genres,
     minutes,
@@ -88,8 +89,7 @@ export function analyze(tracks = [], artists = [], recent = []) {
   };
 }
 
-/** Frase que resume tu forma de escuchar */
-export const tagline = (s) => (s.topMoment ? `${s.style}, sobre todo ${s.topMoment.phrase}` : s.style);
+export const recentHeading = (count) => count === 1 ? 'Última escucha' : `Últimas ${count} escuchas`;
 
 // ======================= Tarjeta para compartir =======================
 function loadImage(url) {
@@ -198,7 +198,7 @@ export async function renderCard(s, { period, color, name }) {
   ctx.fillText(fit(ctx, s.topArtist?.name || '—', W - 160), W / 2, iy + size + 170);
   ctx.font = font(500, 38);
   ctx.fillStyle = 'rgba(255,255,255,0.8)';
-  ctx.fillText(fit(ctx, tagline(s), W - 160), W / 2, iy + size + 236);
+  ctx.fillText(fit(ctx, s.style, W - 160), W / 2, iy + size + 236);
   ctx.textAlign = 'left';
 
   // Dos columnas: top artistas y top canciones
@@ -235,9 +235,8 @@ export async function renderCard(s, { period, color, name }) {
   const stats = [
     s.decade && ['Tu década', s.decade.label],
     ['Artistas distintos', String(s.distinct)],
-    s.topMoment && ['Escuchas más', s.topMoment.key],
   ].filter(Boolean);
-  const sy = H - 215;
+  const sy = H - 265;
   const sw = (W - 180) / stats.length;
   stats.forEach(([k, v], i) => {
     const x = 90 + i * sw;
@@ -246,11 +245,24 @@ export async function renderCard(s, { period, color, name }) {
     ctx.fillText(k, x, sy);
     ctx.fillStyle = '#fff';
     ctx.font = font(800, 56);
-    ctx.fillText(fit(ctx, v, sw - 20), x, sy + 70);
+    ctx.fillText(fit(ctx, v, sw - 20), x, sy + 53);
   });
+  if (s.topMoment || s.onRepeat) {
+    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    ctx.font = font(600, 28);
+    ctx.fillText(recentHeading(s.recentCount), 90, H - 158);
+    const recent = [
+      s.topMoment && `Sobre todo ${s.topMoment.phrase}`,
+      s.onRepeat && `En bucle · ${s.onRepeat.track.name} (×${s.onRepeat.n})`,
+    ].filter(Boolean);
+    ctx.fillStyle = '#fff';
+    ctx.font = font(600, 31);
+    const width = (W - 180) / recent.length;
+    recent.forEach((value, i) => ctx.fillText(fit(ctx, value, width - 18), 90 + i * width, H - 114));
+  }
   ctx.fillStyle = 'rgba(255,255,255,0.45)';
   ctx.font = font(500, 28);
-  ctx.fillText('sonora-spotify-lac.vercel.app', 90, H - 80);
+  ctx.fillText('sonora-spotify-lac.vercel.app', 90, H - 52);
 
   return new Promise((resolve) => c.toBlob(resolve, 'image/png'));
 }

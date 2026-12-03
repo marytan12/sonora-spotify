@@ -3,7 +3,7 @@ import { useArtColor } from '../art.js';
 import { Cover, ErrorBox, Icon, Loading, Modal, imgOf, useAsync } from '../components/ui.jsx';
 import { sp } from '../spotify.js';
 import { go, useApp } from '../store.jsx';
-import { RANGES, analyze, renderCard, tagline } from '../summary.js';
+import { RANGES, analyze, recentHeading, renderCard } from '../summary.js';
 
 export default function Summary() {
   const { user, actions } = useApp();
@@ -13,14 +13,14 @@ export default function Summary() {
       Promise.all([
         sp.top('tracks', range, 50),
         sp.top('artists', range, 50),
-        sp.recentlyPlayed().catch(() => ({ items: [] })),
       ]),
     [range],
     `sum:${range}`
   );
+  const recent = useAsync(() => sp.recentlyPlayed(), [], 'sum:recent');
   const s = useMemo(
-    () => (data.data ? analyze(data.data[0]?.items, data.data[1]?.items, data.data[2]?.items) : null),
-    [data.data]
+    () => (data.data ? analyze(data.data[0]?.items, data.data[1]?.items, recent.data?.items) : null),
+    [data.data, recent.data]
   );
   const heroImg = imgOf(s?.topArtist);
   const color = useArtColor(heroImg);
@@ -35,7 +35,7 @@ export default function Summary() {
         </div>
         <div className="sum-hero-text">
           <h1>Tu resumen</h1>
-          <p>{s ? tagline(s) : 'Lo que más has escuchado, en una sola página.'}</p>
+          <p>{s?.style || 'Lo que más has escuchado, en una sola página.'}</p>
           <div className="chips" role="radiogroup" aria-label="Periodo">
             {RANGES.map(([v, l]) => (
               <button key={v} role="radio" aria-checked={range === v} className={`chip ${range === v ? 'on' : ''}`} onClick={() => setRange(v)}>
@@ -136,35 +136,6 @@ export default function Summary() {
             </span>
           </div>
 
-          {s.topMoment && (
-            <div className="sum-tile sum-moments glass">
-              <span className="sum-label">Cuándo escuchas</span>
-              <strong className="sum-big">Sobre todo {s.topMoment.phrase}</strong>
-              <div className="sum-bars" role="img" aria-label={s.moments.map((m) => `${m.key}: ${m.count}`).join(', ')}>
-                {s.moments.map((m) => {
-                  const max = Math.max(...s.moments.map((x) => x.count), 1);
-                  return (
-                    <div key={m.key} className={`sum-bar ${m === s.topMoment ? 'on' : ''}`}>
-                      <div style={{ height: `${Math.max(6, (m.count / max) * 100)}%` }} />
-                      <span>{m.key}</span>
-                    </div>
-                  );
-                })}
-              </div>
-              <span className="muted small">Según tus últimas {s.moments.reduce((n, m) => n + m.count, 0)} escuchas.</span>
-            </div>
-          )}
-
-          {s.onRepeat && (
-            <div className="sum-tile sum-stat glass">
-              <span className="sum-label">En bucle</span>
-              <strong className="sum-big">{s.onRepeat.track.name}</strong>
-              <span className="muted">
-                {s.onRepeat.n} veces en tus últimas escuchas.
-              </span>
-            </div>
-          )}
-
           {s.genres.length > 0 && (
             <div className="sum-tile glass">
               <span className="sum-label">Tus géneros</span>
@@ -184,6 +155,42 @@ export default function Summary() {
             <span className="muted">minutos dura tu top de canciones{s.explicit ? `; el ${s.explicit} % son explícitas` : ''}.</span>
           </div>
         </div>
+      )}
+
+      {s && (s.topMoment || s.onRepeat) && (
+        <section className="sum-recent" aria-labelledby="sum-recent-title">
+          <h2 id="sum-recent-title">{recentHeading(s.recentCount)}</h2>
+          <div className="sum-grid">
+            {s.topMoment && (
+              <div className="sum-tile sum-moments glass">
+                <span className="sum-label">Cuándo escuchas</span>
+                <strong className="sum-big">Sobre todo {s.topMoment.phrase}</strong>
+                <div className="sum-bars" role="img" aria-label={s.moments.map((m) => `${m.key}: ${m.count}`).join(', ')}>
+                  {s.moments.map((m) => (
+                    <div key={m.key} className={`sum-bar ${m === s.topMoment ? 'on' : ''}`}>
+                      <div style={{ height: `${Math.max(6, (m.count / s.topMoment.count) * 100)}%` }} />
+                      <span>{m.key}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {s.onRepeat && (
+              <div className="sum-tile sum-stat glass">
+                <span className="sum-label">En bucle</span>
+                <strong className="sum-big">{s.onRepeat.track.name}</strong>
+                <span className="muted">{s.onRepeat.n} reproducciones.</span>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+      {s && recent.error && (
+        <section className="sum-recent" aria-labelledby="sum-recent-error">
+          <h2 id="sum-recent-error">Escuchas recientes</h2>
+          <ErrorBox error={recent.error} onRetry={recent.reload} />
+        </section>
       )}
 
       {sharing && s && <ShareModal s={s} period={period?.[2] || ''} color={color} name={user?.display_name} onClose={() => setSharing(false)} />}

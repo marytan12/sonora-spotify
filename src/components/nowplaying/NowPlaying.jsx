@@ -1,17 +1,25 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useArtColor, useArtPalette, useCanvas } from '../../art.js';
 import { useLiquidGlass } from '../../glass.js';
 import { useSongOffset } from '../../lyrics.js';
 import { readSettings } from '../../settings.js';
-import { comboOf, isTyping } from '../../shortcuts.js';
+import { comboOf, isTyping, useShortcuts } from '../../shortcuts.js';
 import { sp } from '../../spotify.js';
 import { go, useApp } from '../../store.jsx';
 import { DeviceList, ProgressLine, QueueList, Seek, Transport, Volume } from '../controls.jsx';
 import { Artists, Icon, fmt, imgOf } from '../ui.jsx';
 import Credits from './Credits.jsx';
 import Lyrics from './Lyrics.jsx';
-import { FONTS, LYRIC_WEIGHTS, usePrefs } from './prefs.js';
+import { FONTS, LYRIC_WEIGHTS, readAmbientConfig, usePrefs } from './prefs.js';
 import Settings from './Settings.jsx';
+
+const motionQuery = '(prefers-reduced-motion: reduce)';
+const reducedMotion = () => window.matchMedia(motionQuery).matches;
+function subscribeMotion(change) {
+  const media = window.matchMedia(motionQuery);
+  media.addEventListener('change', change);
+  return () => media.removeEventListener('change', change);
+}
 
 /** Mantiene la capa anterior unos instantes para hacer un fundido al cambiar de canción */
 function useLayers(key, ms = 800) {
@@ -84,8 +92,7 @@ function ClockFace({ item }) {
 }
 
 /** Diseño «Estudio»: datos de la canción */
-function Info({ item }) {
-  const { queue } = useApp();
+function Info({ item, queue = [] }) {
   const album = item.album;
   const next = queue[0];
   const rows = [
@@ -110,9 +117,18 @@ function Info({ item }) {
 }
 
 // ======================= VISTA =======================
-export default function NowPlaying({ onClose, clock, viaTransition }) {
-  const { playback, actions, saved, toggleSaved, openAddToPlaylist } = useApp();
-  const [prefs, set] = usePrefs();
+export default function NowPlaying({ onClose, clock, viaTransition, ambient = false, onAmbient, demo }) {
+  const app = useApp();
+  const { playback, actions, queue, saved, toggleSaved, openAddToPlaylist } = demo || app;
+  const [storedPrefs, set] = usePrefs({ ambient, demo: !!demo });
+  const [staticAmbient] = useState(() => ambient && readAmbientConfig().still);
+  const osReduced = useSyncExternalStore(subscribeMotion, reducedMotion);
+  const still = staticAmbient || osReduced;
+  const prefs = still
+    ? { ...storedPrefs, canvas: 'none', breathe: false, lyricFill: 'none',
+        ...(ambient && { bg: 'cover', layout: storedPrefs.layout === 'lyrics' ? 'classic' : storedPrefs.layout,
+          lyrics: storedPrefs.lyrics === 'none' || storedPrefs.layout === 'lyrics' ? 'cover' : storedPrefs.lyrics }) }
+    : storedPrefs;
   const item = playback?.item;
   const isTrack = item?.type === 'track';
   const art = imgOf(item?.album || item);
@@ -121,28 +137,28 @@ export default function NowPlaying({ onClose, clock, viaTransition }) {
   const palette = useArtPalette(prefs.breathe || prefs.bg === 'gradient' ? art : null);
   const breathing = prefs.breathe && !!palette;
   const [karaoke, setKaraoke] = useState(false);
-  const canvasState = useCanvas(prefs.canvas !== 'none' && isTrack ? item.id : null);
-  const canvas = canvasState.url;
+  const canvasState = useCanvas(!demo && prefs.canvas !== 'none' && isTrack ? item.id : null);
+  const canvas = still ? null : canvasState.url;
   const [canvasNoticeHidden, setCanvasNoticeHidden] = useState(false);
   useEffect(() => setCanvasNoticeHidden(false), [item?.id]);
   const root = useRef(null);
   const tabsRef = useRef(null);
   useLiquidGlass(tabsRef, { bezel: 14, scale: 28 });
   // En karaoke las barras siempre se esconden en reposo; fuera, solo si el usuario lo activa
-  const idle = useIdle((prefs.autoHide || karaoke) && !!playback?.is_playing && (karaoke || prefs.panel !== 'settings'));
+  const idle = useIdle((ambient || ((prefs.autoHide || karaoke) && !!playback?.is_playing)) && (karaoke || prefs.panel !== 'settings'));
   // Modo reloj: tras los minutos elegidos sin tocar nada (no en karaoke ni con los ajustes abiertos)
   const clockOn = useIdle(prefs.clockAfter > 0 && !karaoke && prefs.panel !== 'settings', prefs.clockAfter * 60_000);
   // Reloj de la letra: ajuste general de sincronía + el fino de esta canción
-  const offset = prefs.lyricOffset + useSongOffset(item?.id);
+  const songOffset = useSongOffset(demo ? null : item?.id);
+  const offset = prefs.lyricOffset + songOffset;
   const clockNow = clock.now;
   const lyricNow = useCallback(() => clockNow() + offset, [clockNow, offset]);
 
-  const closeBtn = useRef(null);
   const firstArt = useRef(art); // portada con la que se abrió la vista
   const seek = (ms) => {
     const dur = item?.duration_ms || 0;
     const to = Math.max(0, Math.min(dur ? dur - 500 : ms, ms));
-    clock.jump(to);
+    if (!demo) clock.jump(to);
     actions.seek(to);
   };
   // Versiones estables (no cambian entre renders) para la letra y las barras de progreso
@@ -152,15 +168,17 @@ export default function NowPlaying({ onClose, clock, viaTransition }) {
   offsetRef.current = offset;
   const stableSeek = useCallback((ms) => seekRef.current(ms), []);
   const lyricSeek = useCallback((t) => seekRef.current(Math.max(0, t - offsetRef.current)), []);
+  useShortcuts(demo ? { toggle: actions.toggle, forward: () => stableSeek(clockNow() + 10_000), back: () => stableSeek(clockNow() - 10_000) } : {});
 
   // Foco dentro de la vista al abrir (en la propia vista, no en el botón de cerrar: así Espacio pausa
   // en vez de cerrarla) y vuelta al elemento anterior al cerrar
   useEffect(() => {
     const prev = document.activeElement;
+    const overflow = document.body.style.overflow;
     root.current?.focus({ preventScroll: true });
     document.body.style.overflow = 'hidden';
     return () => {
-      document.body.style.overflow = '';
+      document.body.style.overflow = overflow;
       if (prev instanceof HTMLElement) prev.focus({ preventScroll: true });
     };
   }, []);
@@ -169,11 +187,20 @@ export default function NowPlaying({ onClose, clock, viaTransition }) {
   // El resto de atajos (avanzar, retroceder, volumen…) son los de toda la app (PlayerBar)
   useEffect(() => {
     const k = (e) => {
-      if (isTyping(e.target)) return;
+      if (document.querySelector('.modal-bg') || e.defaultPrevented) return;
       if (e.key === 'Escape' && !e.ctrlKey && !e.altKey && !e.metaKey && !document.fullscreenElement) {
+        e.preventDefault();
         if (karaoke) setKaraoke(false);
         else onClose();
-      } else if (comboOf(e) === readSettings().keys.fullscreen) {
+      } else if (e.key === 'Tab' && root.current) {
+        const focusable = [...root.current.querySelectorAll('button:not(:disabled), input:not(:disabled), a[href], select:not(:disabled), summary')]
+          .filter((node) => node.getClientRects().length && getComputedStyle(node).visibility !== 'hidden');
+        const active = document.activeElement;
+        if (focusable.length && (!focusable.includes(active) || active === focusable[e.shiftKey ? 0 : focusable.length - 1])) {
+          e.preventDefault();
+          focusable[e.shiftKey ? focusable.length - 1 : 0].focus();
+        }
+      } else if (!isTyping(e.target) && comboOf(e) === readSettings().keys.fullscreen) {
         e.preventDefault();
         if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
         else root.current?.requestFullscreen?.()?.catch(() => {});
@@ -201,7 +228,7 @@ export default function NowPlaying({ onClose, clock, viaTransition }) {
   };
   const album = isTrack ? item.album : null;
   const mainArtist = item?.artists?.find((a) => a.id);
-  const artistImg = useArtistImage(prefs.bg === 'artist' ? mainArtist?.id : null);
+  const artistImg = useArtistImage(!demo && prefs.bg === 'artist' ? mainArtist?.id : null);
 
   const layout = prefs.layout;
   const canvasCover = canvas && ['cover', 'both', 'portrait'].includes(prefs.canvas);
@@ -218,7 +245,8 @@ export default function NowPlaying({ onClose, clock, viaTransition }) {
           : art
             ? `i:${art}`
             : null;
-  const bgLayers = useLayers(bgKey);
+  const layers = useLayers(bgKey);
+  const bgLayers = still ? [bgKey].filter(Boolean) : layers;
   const portrait = canvas && prefs.canvas === 'portrait' && layout !== 'lyrics';
   const accent = prefs.accent === 'auto' ? (color ? `rgb(${color})` : '#fff') : prefs.accent;
   // En «Solo letra» la letra ya es lo principal: el panel solo se abre para lo demás
@@ -226,10 +254,12 @@ export default function NowPlaying({ onClose, clock, viaTransition }) {
   const showSide = panel !== 'none' && !(portrait && prefs.portraitPos === 'center');
   const sideIsLyrics = panel === 'lyrics';
   const lyricFont = prefs.lyricFont !== 'same' ? FONTS[prefs.lyricFont]?.css : null;
-  const lyricProps = { fill: prefs.lyricFill, lines: prefs.coverLines };
+  const lyricProps = { fill: prefs.lyricFill, lines: prefs.coverLines, sample: demo?.lyrics };
 
   const cls = [
     'nowplaying',
+    ambient ? 'is-ambient' : '',
+    still ? 'np-still' : '',
     viaTransition ? 'np-vt' : '',
     `layout-${layout}`,
     `theme-${prefs.theme}`,
@@ -265,12 +295,13 @@ export default function NowPlaying({ onClose, clock, viaTransition }) {
       {panel === 'devices' && <DeviceList />}
       {panel === 'credits' && <Credits item={item} />}
       {panel === 'settings' && (
-        <Settings prefs={prefs} set={set} canvas={canvas} canvasError={canvasState.error} canvasLoading={canvasState.loading} onRetryCanvas={canvasState.retry} isTrack={isTrack} />
+        <Settings prefs={storedPrefs} set={set} canvas={canvas} canvasError={canvasState.error} canvasLoading={canvasState.loading}
+          onRetryCanvas={canvasState.retry} isTrack={isTrack} canvasPaused={still} demo={!!demo} ambient={ambient} />
       )}
     </section>
   );
 
-  const metaActions = (
+  const metaActions = !demo && item && (
     <div className="np-meta-actions">
       {isTrack && (
         <button className={`icon-btn heart ${saved[item.uri] ? 'on' : ''}`} onClick={() => toggleSaved(item.uri)} title="Me gusta">
@@ -309,7 +340,7 @@ export default function NowPlaying({ onClose, clock, viaTransition }) {
       }}
       role="dialog"
       aria-modal="true"
-      aria-label="Sonando ahora"
+      aria-label={demo ? 'Demo de Sonora' : ambient ? 'Modo ambiente' : 'Sonando ahora'}
       tabIndex={-1}
     >
       <div className="np-bg" aria-hidden="true">
@@ -328,13 +359,19 @@ export default function NowPlaying({ onClose, clock, viaTransition }) {
       </div>
 
       <header className="np-top">
-        <button ref={closeBtn} className="icon-btn round" onClick={onClose} title="Cerrar (Esc)">
+        <button className="icon-btn round" onClick={onClose} title="Cerrar (Esc)">
           <Icon name="chevronDown" size={24} />
         </button>
         <div className="np-source">
-          {playback?.device && <span>Sonando en {playback.device.name}</span>}
+          {demo ? <span>Pista de demostración</span> : ambient ? <span>Modo ambiente</span>
+            : playback?.device && <span>Sonando en {playback.device.name}</span>}
         </div>
         <div className="np-top-actions">
+          {onAmbient && item && (
+            <button className="icon-btn round" onClick={onAmbient} title="Modo ambiente">
+              <Icon name="sparkles" size={20} />
+            </button>
+          )}
           {isTrack && (
             <button className={`icon-btn round ${karaoke ? 'on' : ''}`} onClick={toggleKaraoke} title={karaoke ? 'Salir del karaoke (Esc)' : 'Modo karaoke'}>
               <Icon name={karaoke ? 'contract' : 'mic'} size={20} />
@@ -364,7 +401,8 @@ export default function NowPlaying({ onClose, clock, viaTransition }) {
         </div>
       )}
 
-      {canvasState.error && !canvasNoticeHidden && (
+      {demo?.error && <div className="np-notice" role="alert">{demo.error}</div>}
+      {!still && canvasState.error && !canvasNoticeHidden && (
         <div className="np-notice" role="status">
           <Icon name="alert" size={16} />
           <span>No se pudo cargar el Canvas. Se muestra la portada.</span>
@@ -393,7 +431,7 @@ export default function NowPlaying({ onClose, clock, viaTransition }) {
                   <h2 title={item.name}>{item.name}</h2>
                   <p>{item.artists ? <Artists artists={item.artists} /> : item.show?.name}</p>
                 </div>
-                <Transport />
+                <Transport demo={demo} />
                 <Seek clock={clock} playing={!!playback?.is_playing} duration={item.duration_ms} onSeek={stableSeek} />
                 {metaActions}
               </footer>
@@ -434,10 +472,10 @@ export default function NowPlaying({ onClose, clock, viaTransition }) {
                   </div>
                   {metaActions}
                 </div>
-                {layout === 'studio' && <Info item={item} />}
+                {layout === 'studio' && <Info item={item} queue={queue} />}
                 <Seek clock={clock} playing={!!playback?.is_playing} duration={item.duration_ms} onSeek={stableSeek} />
-                <Transport large />
-                <Volume />
+                <Transport large demo={demo} />
+                <Volume demo={demo} />
               </div>
             ) : (
               <p className="np-empty">Pon algo a sonar desde Spotify o desde Sonora.</p>
@@ -458,7 +496,7 @@ export default function NowPlaying({ onClose, clock, viaTransition }) {
           ['credits', 'Créditos', 'info'],
           ['settings', 'Ajustes', 'settings'],
           ['none', 'Ocultar panel', 'image'],
-        ].map(([v, l, icon]) => (
+        ].filter(([v]) => !demo || ['lyrics', 'settings', 'none'].includes(v)).map(([v, l, icon]) => (
           <button key={v} className={prefs.panel === v ? 'on' : ''} onClick={() => set({ panel: v })} title={l}>
             <Icon name={icon} size={18} />
             <span>{l}</span>

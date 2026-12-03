@@ -203,8 +203,13 @@
 
 /* ---------- Ocultar barras en reposo ---------- */
 .np-top, .np-tabs { transition: opacity 0.5s ease; }
-.nowplaying.is-idle { cursor: none; }
-.nowplaying.is-idle :is(.np-top, .np-tabs) { opacity: 0; pointer-events: none; }
+.nowplaying.is-idle:not(:has(:focus-visible)) { cursor: none; }
+.nowplaying.is-idle:not(:has(:focus-visible)) :is(.np-top, .np-tabs),
+.nowplaying.is-ambient.is-idle:not(:has(:focus-visible)) :is(.np-controls, .np-mini, .np-notice) { opacity: 0; pointer-events: none; }
+.nowplaying.np-still, .np-still :is(.np-bg-layer, .np-fade, .np-breath) { animation: none; }
+.np-still :is(.np-top, .np-tabs, .np-body, .np-controls, .np-mini, .lyrics .line) { transition: none; }
+.np-ambient-settings { margin-top: 12px; }
+.np-ambient-static { display: flex; align-items: center; gap: 8px; }
 
 /* ---------- Fondo que respira: 3 manchas con los colores de la portada que se mueven muy despacio ---------- */
 @property --c1 { syntax: '<color>'; inherits: true; initial-value: transparent; }

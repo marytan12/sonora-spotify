@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 
 const LRCLIB = 'https://lrclib.net/api';
-const NETEASE = import.meta.env.VITE_LYRICS_API ?? '/api/lyrics';
+const NETEASE = import.meta.env?.VITE_LYRICS_API ?? '/api/lyrics';
 const cache = new Map(); // id -> resultado
 const inflight = new Map(); // id -> promesa en curso (evita pedir dos veces la misma letra)
 const listeners = new Set();
@@ -68,6 +68,18 @@ export function useSongOffset(trackId) {
 }
 
 // ---------- Formatos ----------
+/** Índice de la última línea que ya ha empezado, también al saltar hacia atrás. */
+export function activeLineAt(lines, position) {
+  let start = 0;
+  let end = lines.length;
+  while (start < end) {
+    const middle = Math.floor((start + end) / 2);
+    if (lines[middle].t <= position) start = middle + 1;
+    else end = middle;
+  }
+  return start - 1;
+}
+
 const stampMs = (m, s, frac) => (Number(m) * 60 + Number(s) + (frac ? Number(`0.${frac}`) : 0)) * 1000;
 // Créditos que algunas letras traen como si fueran frases ("作词 : …", "Producer: …")
 const CREDIT = /^(作词|作曲|编曲|制作人|混音|母带|和声|吉他|贝斯|鼓|录音|监制|出品|发行|企划|统筹|op|sp|lyrics?|lyricist|composer|producer|arranger|written by|mixed by|mastered by)\s*[:：]/i;

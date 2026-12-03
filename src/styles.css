@@ -287,6 +287,7 @@ input[type='range']::-moz-range-thumb { width: 13px; height: 13px; border: 0; bo
 .login-card h1 { font-size: 3rem; margin: 0; letter-spacing: -0.045em; }
 .login-card p { color: var(--muted); line-height: 1.55; margin: 0; }
 .login-card .fine { font-size: 0.78rem; color: var(--faint); }
+.demo-loading { position: fixed; inset: auto 16px 24px; text-align: center; }
 .mobile-nav { display: none; }
 
 /* ---------- Responsive ---------- */

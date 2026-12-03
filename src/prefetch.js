@@ -15,7 +15,8 @@ const done = new Set(); // uri de canciones ya precargadas en esta sesión
 export function prefetchTrack(track, index = 0) {
   if (!track?.uri) return;
   const prefs = readPrefs();
-  const key = `${track.uri}:${index < VIDEO_COUNT ? 'v' : ''}`;
+  const canvas = prefs.canvas !== 'none' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const key = `${track.uri}:${canvas ? (index < VIDEO_COUNT ? 'video' : 'canvas') : 'still'}`;
   if (done.has(key)) return;
   done.add(key);
 
@@ -25,7 +26,7 @@ export function prefetchTrack(track, index = 0) {
   if (track.type !== 'track') return; // los episodios no tienen letra ni Canvas
 
   if (prefs.lyrics !== 'none') prefetchLyrics(track);
-  if (prefs.canvas !== 'none') {
+  if (canvas) {
     getCanvasUrl(track.id).then((url) => index < VIDEO_COUNT && warmVideo(url));
   }
   // MusicBrainz limita a 1 petición/s: solo la siguiente y si el panel de créditos está abierto

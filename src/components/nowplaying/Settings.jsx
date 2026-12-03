@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Icon } from '../ui.jsx';
-import { ACCENTS, BUILTIN_PRESETS, DEFAULTS, ELEMENTS, FONTS, presetPrefs, readPresets, writePresets } from './prefs.js';
+import { ACCENTS, BUILTIN_PRESETS, DEFAULTS, ELEMENTS, FONTS, ambientPresets, presetPrefs, readAmbientConfig, readPresets, writeAmbientConfig, writePresets } from './prefs.js';
 
 // ======================= AJUSTES =======================
 // A la vista solo lo esencial (preajustes, diseño, letra, fondo y Canvas); el resto, plegado en grupos.
@@ -57,9 +57,10 @@ function More({ title, children }) {
   );
 }
 
-export default function Settings({ prefs, set, canvas, canvasError, canvasLoading, onRetryCanvas, isTrack }) {
+export default function Settings({ prefs, set, canvas, canvasError, canvasLoading, onRetryCanvas, isTrack, canvasPaused, demo, ambient }) {
   const canvasHint =
-    prefs.canvas === 'none' || !isTrack || canvasLoading
+    canvasPaused ? 'El movimiento reducido está activo. Se muestra la portada.'
+    : prefs.canvas === 'none' || !isTrack || canvasLoading
       ? null
       : canvasError
         ? 'No se pudo cargar el Canvas. Se muestra la portada.'
@@ -70,7 +71,7 @@ export default function Settings({ prefs, set, canvas, canvasError, canvasLoadin
   return (
     <div className="np-settings">
       <h3>Ajustes de la vista</h3>
-      <Presets prefs={prefs} set={set} />
+      <Presets prefs={prefs} set={set} demo={demo} ambient={ambient} />
 
       <Options
         label="Diseño"
@@ -107,7 +108,7 @@ export default function Settings({ prefs, set, canvas, canvasError, canvasLoadin
           ['solid', 'Color liso'],
         ]}
       />
-      <Options
+      {!demo && <Options
         label="Canvas"
         value={prefs.canvas}
         onChange={(c) => set({ canvas: c })}
@@ -118,8 +119,8 @@ export default function Settings({ prefs, set, canvas, canvasError, canvasLoadin
           ['both', 'Ambos'],
           ['portrait', 'Vertical'],
         ]}
-      />
-      {canvasHint && (
+      />}
+      {!demo && canvasHint && (
         <p className="opt-hint">
           {canvasHint}{' '}
           {canvasError && (
@@ -346,8 +347,9 @@ export default function Settings({ prefs, set, canvas, canvasError, canvasLoadin
 }
 
 // Preajustes: los de serie y los tuyos (guardados en el navegador)
-function Presets({ prefs, set }) {
-  const [mine, setMine] = useState(readPresets);
+function Presets({ prefs, set, demo, ambient }) {
+  const [mine, setMine] = useState(() => demo ? [] : readPresets());
+  const [ambientConfig, setAmbientConfig] = useState(readAmbientConfig);
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState('');
   const save = (e) => {
@@ -365,7 +367,15 @@ function Presets({ prefs, set }) {
     const next = mine.filter((p) => p.name !== n);
     writePresets(next);
     setMine(next);
+    if (ambientConfig.preset === `custom:${n}`) configureAmbient({ preset: '' });
   };
+  const configureAmbient = (patch) => {
+    const config = { ...ambientConfig, ...patch };
+    writeAmbientConfig(config);
+    setAmbientConfig(config);
+  };
+  const choices = ambientPresets(mine);
+  const favorite = choices.some(({ id }) => id === ambientConfig.preset) ? ambientConfig.preset : '';
   return (
     <fieldset className="opt presets">
       <legend>Preajustes</legend>
@@ -385,7 +395,7 @@ function Presets({ prefs, set }) {
             </button>
           </span>
         ))}
-        {!saving && (
+        {!demo && !saving && (
           <button type="button" className="preset-add" onClick={() => setSaving(true)} title="Guardar los ajustes actuales como preajuste">
             <Icon name="plus" size={14} /> Guardar
           </button>
@@ -409,6 +419,21 @@ function Presets({ prefs, set }) {
             Cancelar
           </button>
         </form>
+      )}
+      {!demo && !ambient && (
+        <div className="opt-more-body np-ambient-settings">
+          <label className="opt">
+            <span className="opt-label">Preajuste del modo ambiente</span>
+            <select className="input" value={favorite} onChange={(e) => configureAmbient({ preset: e.target.value })}>
+              <option value="">Ajustes actuales</option>
+              {choices.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            </select>
+          </label>
+          <label className="np-ambient-static">
+            <input type="checkbox" checked={ambientConfig.still} onChange={(e) => configureAmbient({ still: e.target.checked })} />
+            Modo ambiente estático
+          </label>
+        </div>
       )}
     </fieldset>
   );

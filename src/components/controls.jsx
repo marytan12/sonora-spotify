@@ -108,8 +108,15 @@ export function ProgressLine({ clock, playing, duration, className }) {
   return <div ref={el} className={className} />;
 }
 
-export function Transport({ large }) {
-  const { playback, actions } = useApp();
+export function Transport({ large, demo }) {
+  const app = useApp();
+  const { playback, actions } = demo || app;
+  const play = (
+    <button className="play-btn" onClick={actions.toggle} title={playback?.is_playing ? 'Pausar' : 'Reproducir'}>
+      <Icon name={playback?.is_playing ? 'pause' : 'play'} size={large ? 30 : 20} />
+    </button>
+  );
+  if (demo) return <div className={`transport ${large ? 'large' : ''}`}>{play}</div>;
   const repeat = playback?.repeat_state || 'off';
   const s = large ? 30 : 22;
   return (
@@ -120,9 +127,7 @@ export function Transport({ large }) {
       <button className="icon-btn" onClick={actions.previous} title="Anterior">
         <Icon name="prev" size={s} />
       </button>
-      <button className="play-btn" onClick={actions.toggle} title={playback?.is_playing ? 'Pausar' : 'Reproducir'}>
-        <Icon name={playback?.is_playing ? 'pause' : 'play'} size={large ? 30 : 20} />
-      </button>
+      {play}
       <button className="icon-btn" onClick={actions.next} title="Siguiente">
         <Icon name="next" size={s} />
       </button>
@@ -147,8 +152,9 @@ export function toggleMute(volume, actions) {
   } else actions.volume(lastAudible || 60);
 }
 
-export function Volume() {
-  const { playback, actions, volumeNow } = useApp();
+export function Volume({ demo }) {
+  const app = useApp();
+  const { playback, actions, volumeNow } = demo || app;
   const [vol, setVol] = useState(null); // mientras se arrastra el control
   const volume = vol ?? volumeNow ?? 60;
   useEffect(() => {

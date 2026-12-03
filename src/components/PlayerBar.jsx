@@ -11,7 +11,7 @@ import { Artists, Cover, Icon, imgOf } from './ui.jsx';
 export default function PlayerBar() {
   const { playback, actions, saved, checkSaved, toggleSaved, route, volumeNow, sdkClock, pollClock } = useApp();
   const [panel, setPanel] = useState(null); // 'queue' | 'devices'
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(null);
   const item = playback?.item;
   const clock = useClock(playback, sdkClock, pollClock);
   const barRef = useRef(null);
@@ -21,7 +21,7 @@ export default function PlayerBar() {
 
   // Al navegar (p. ej. pulsando un artista) se cierran la vista y los paneles
   useEffect(() => {
-    setOpen(false);
+    setOpen(null);
     setPanel(null);
   }, [route.name, route.id]);
 
@@ -30,8 +30,13 @@ export default function PlayerBar() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item?.uri]);
 
-  const openNp = () => transition(() => setOpen(true), 'np');
-  const closeNp = useCallback(() => transition(() => setOpen(false), 'np'), []);
+  const openNp = () => transition(() => setOpen('standard'), 'np');
+  const closeNp = useCallback(() => transition(() => setOpen(null), 'np'), []);
+  const closeAmbient = useCallback(() => setOpen(null), []);
+  const toggleAmbient = () => {
+    if (!item) return;
+    setOpen(open === 'ambient' ? null : 'ambient');
+  };
 
   const seek = (ms) => {
     const dur = item?.duration_ms || 0;
@@ -55,11 +60,13 @@ export default function PlayerBar() {
     repeat: actions.repeat,
     nowPlaying: () => {
       if (!item) return;
-      const next = !open;
-      transition(() => setOpen(next), 'np');
+      if (open === 'ambient') closeAmbient();
+      else if (open) closeNp();
+      else openNp();
     },
+    ambient: toggleAmbient,
     search: () => {
-      setOpen(false);
+      setOpen(null);
       go('search');
       setTimeout(() => document.querySelector('.search-bar input')?.focus(), 80);
     },
@@ -111,6 +118,11 @@ export default function PlayerBar() {
           <button className="icon-btn hide-md" onClick={openNp} title="Letra y Sonando ahora">
             <Icon name="lyrics" size={18} />
           </button>
+          {item && (
+            <button className="icon-btn" onClick={toggleAmbient} title="Modo ambiente" aria-label="Modo ambiente">
+              <Icon name="sparkles" size={18} />
+            </button>
+          )}
           <button className={`icon-btn ${panel === 'queue' ? 'active' : ''}`} onClick={() => setPanel(panel === 'queue' ? null : 'queue')} title="Cola">
             <Icon name="queue" size={18} />
           </button>
@@ -138,7 +150,11 @@ export default function PlayerBar() {
           {panel === 'queue' ? <QueueList /> : <DeviceList />}
         </aside>
       )}
-      {open && <NowPlaying onClose={closeNp} clock={clock} viaTransition={canTransition()} />}
+      {open && (
+        <NowPlaying key={open} onClose={open === 'ambient' ? closeAmbient : closeNp} clock={clock}
+          viaTransition={open === 'standard' && canTransition()}
+          ambient={open === 'ambient'} onAmbient={open === 'standard' ? toggleAmbient : undefined} />
+      )}
     </>
   );
 }

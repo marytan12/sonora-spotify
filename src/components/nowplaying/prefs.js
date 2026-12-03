@@ -99,26 +99,27 @@ function loadFont(key) {
   document.head.appendChild(l);
 }
 
-export function usePrefs() {
+export function usePrefs({ ambient = false, demo = false } = {}) {
   const [prefs, setPrefs] = useState(() => {
-    try {
-      return sanitize(JSON.parse(localStorage.getItem(PREFS_KEY)));
-    } catch {
-      return DEFAULTS;
-    }
+    if (demo) return { ...DEFAULTS, layout: 'classic', canvas: 'none' };
+    if (!ambient) return readPrefs();
+    const config = readAmbientConfig();
+    const favorite = ambientPresets().find(({ id }) => id === config.preset);
+    const current = favorite ? presetPrefs(favorite.prefs, 'none') : readPrefs();
+    return { ...current, panel: current.lyrics === 'side' ? 'lyrics' : 'none' };
   });
   useEffect(() => loadFont(prefs.font), [prefs.font]);
   useEffect(() => loadFont(prefs.lyricFont), [prefs.lyricFont]);
-  const update = (patch) =>
-    setPrefs((p) => {
-      const n = { ...p, ...patch };
+  useEffect(() => {
+    if (!ambient && !demo) {
       try {
-        localStorage.setItem(PREFS_KEY, JSON.stringify(n));
+        localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
       } catch {
         /* sin almacenamiento */
       }
-      return n;
-    });
+    }
+  }, [ambient, demo, prefs]);
+  const update = (patch) => setPrefs((p) => ({ ...p, ...patch }));
   return [prefs, update];
 }
 
@@ -164,4 +165,30 @@ export function writePresets(list) {
 export function presetPrefs(p, panel) {
   const { panel: _ignored, ...rest } = p;
   return { ...sanitize({ ...DEFAULTS, ...rest }), panel };
+}
+
+const AMBIENT_KEY = 'sonora_np_ambient_v1';
+
+export function ambientPresets(custom = readPresets()) {
+  return [
+    ...BUILTIN_PRESETS.map(([name, prefs]) => ({ id: `builtin:${name}`, name, prefs })),
+    ...custom.map(({ name, prefs }) => ({ id: `custom:${name}`, name, prefs })),
+  ];
+}
+
+export function readAmbientConfig() {
+  try {
+    const config = JSON.parse(localStorage.getItem(AMBIENT_KEY));
+    return { preset: config?.preset || '', still: config?.still === true };
+  } catch {
+    return { preset: '', still: false };
+  }
+}
+
+export function writeAmbientConfig(config) {
+  try {
+    localStorage.setItem(AMBIENT_KEY, JSON.stringify(config));
+  } catch {
+    /* sin almacenamiento */
+  }
 }

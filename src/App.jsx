@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useArtColor } from './art.js';
 import { useGlassHighlight, useGlassWhileScrolling, useLiquidGlass } from './glass.js';
 import PlayerBar from './components/PlayerBar.jsx';
@@ -15,6 +15,8 @@ import Library, { Liked } from './views/Library.jsx';
 import Profile from './views/Profile.jsx';
 import Search from './views/Search.jsx';
 import Summary from './views/Summary.jsx';
+
+const Demo = lazy(() => import('./views/Demo.jsx'));
 
 // El intercambio del código OAuth solo debe ocurrir una vez (StrictMode monta dos veces)
 let callbackOnce;
@@ -42,26 +44,38 @@ export default function App() {
 }
 
 function Login({ error }) {
+  const [demo, setDemo] = useState(false);
+  const closeDemo = useCallback(() => setDemo(false), []);
   return (
-    <div className="login">
-      <div className="login-art" aria-hidden="true">
-        {Array.from({ length: 18 }, (_, i) => (
-          <span key={i} style={{ '--i': i }} />
-        ))}
+    <>
+      <div className="login">
+        <div className="login-art" aria-hidden="true">
+          {Array.from({ length: 18 }, (_, i) => (
+            <span key={i} style={{ '--i': i }} />
+          ))}
+        </div>
+        <div className="login-card">
+          <Logo size={56} />
+          <h1>Sonora</h1>
+          <p>Tu música de Spotify con las portadas en primer plano: escucha, organiza tus playlists, sigue la letra y mira los Canvas.</p>
+          <button className="btn primary big" onClick={login}>
+            Conectar con Spotify
+          </button>
+          <button className="btn outline" onClick={() => setDemo(true)}>
+            Probar la demo
+          </button>
+          {error && <p className="warn">{error}</p>}
+          <p className="fine">
+            Inicio de sesión seguro con PKCE, sin contraseñas ni secretos guardados. Dirección de vuelta: <code>{REDIRECT_URI}</code>
+          </p>
+        </div>
       </div>
-      <div className="login-card">
-        <Logo size={56} />
-        <h1>Sonora</h1>
-        <p>Tu música de Spotify con las portadas en primer plano: escucha, organiza tus playlists, sigue la letra y mira los Canvas.</p>
-        <button className="btn primary big" onClick={login}>
-          Conectar con Spotify
-        </button>
-        {error && <p className="warn">{error}</p>}
-        <p className="fine">
-          Inicio de sesión seguro con PKCE, sin contraseñas ni secretos guardados. Dirección de vuelta: <code>{REDIRECT_URI}</code>
-        </p>
-      </div>
-    </div>
+      {demo && (
+        <Suspense fallback={<div className="demo-loading" role="status">Cargando la demo…</div>}>
+          <Demo onClose={closeDemo} />
+        </Suspense>
+      )}
+    </>
   );
 }
 

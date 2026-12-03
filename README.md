@@ -25,6 +25,12 @@ Cliente web completo para Spotify construido con **React + Vite** sobre la **Spo
 - **Sonando ahora a tu gusto**: diseños (clásico, portada grande, solo letra, estudio), fondo (portada, foto del artista,
   degradado, color liso), velocidad del fondo que respira, modo reloj, estilo, fuente, grosor y color de la letra, y
   preajustes guardados
+- **Modo ambiente**: ábrelo desde el reproductor o con `A` (configurable) y sal con `Esc`. Los controles se
+  ocultan tras tres segundos y reaparecen al interactuar. En los preajustes de «Sonando ahora» puedes elegir
+  cómo se abre y activar la variante estática con portada y letra. La preferencia del sistema de reducir
+  movimiento también desactiva los Canvas y las animaciones de esta vista.
+- **Demo interactiva**: desde la pantalla de entrada, prueba con una pista instrumental de muestra,
+  texto sincronizado y los preajustes de serie sin conectar Spotify.
 - Diseño **liquid glass** con el arte como protagonista, iconos estilo iOS (Ionicons) y versión móvil
 
 > Adaptado a los cambios de la API de Spotify de febrero de 2026 para apps en modo desarrollo
@@ -46,6 +52,9 @@ npm run dev
 
 Abre <http://127.0.0.1:5173>.
 
+Ejecuta `npm test` con Node.js 24 para comprobar la sesión, los límites de Spotify, Canvas y la sincronía.
+GitHub Actions ejecuta las pruebas y `npm run build` en cada push y pull request.
+
 ## Despliegue
 
 Proyecto listo para Vercel (`vercel.json` incluye la reescritura SPA para `/callback`).
@@ -53,8 +62,9 @@ Define la variable de entorno `VITE_SPOTIFY_CLIENT_ID` en el proyecto.
 
 ## Tu resumen
 
-En «Resumen»: tu artista y tu canción nº 1, tus top 5, tu década favorita, la variedad de artistas, a qué hora
-del día escuchas más, lo que tienes en bucle y tus géneros, por periodo (4 semanas, 6 meses o el último año, que es lo que Spotify calcula como largo plazo).
+En «Resumen» puedes elegir el periodo de tus tops, década favorita, variedad y géneros (4 semanas, 6 meses
+o el último año). La franja del día y la canción «En bucle» se calculan con las últimas 30 escuchas
+que devuelve Spotify, o con las que haya disponibles.
 El botón «Compartir resumen» genera una tarjeta en imagen (1080×1920) para descargarla o compartirla.
 
 ## App para Windows 11

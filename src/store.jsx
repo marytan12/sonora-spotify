@@ -161,8 +161,14 @@ export function AppProvider({ children }) {
     setToasts((t) => [...t, { id, msg, type }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3800);
   }, []);
+  const limitNotice = useRef({ reason: null, at: 0 });
   const fail = useCallback(
     (e) => {
+      if (e?.status === 429) {
+        const now = Date.now();
+        if (limitNotice.current.reason === e.reason && now - limitNotice.current.at < 30_000) return;
+        limitNotice.current = { reason: e.reason, at: now };
+      }
       const msg =
         e?.status === 404 && /device/i.test(e.message)
           ? 'No hay ningún dispositivo activo. Abre Spotify o activa el reproductor web.'
@@ -280,10 +286,10 @@ export function AppProvider({ children }) {
       if (samePlayback(shownRef.current, real)) return;
       shownRef.current = real;
       setPlayback(real);
-    } catch {
-      /* silencioso */
+    } catch (error) {
+      if (error.status === 429) fail(error);
     }
-  }, [recompute]);
+  }, [fail, recompute]);
 
   /** Añade una operación optimista. `apply(estado) -> estado` debe poder reaplicarse sobre otra base.
    *  Devuelve su identificador; se quita si su orden falla o si vence el plazo sin ser aceptada. */
@@ -441,7 +447,9 @@ export function AppProvider({ children }) {
   // Sondeo: cada 3 s con la pestaña visible y cada 15 s en segundo plano; al volver, al instante
   useEffect(() => {
     let t;
+    let active = true;
     const schedule = () => {
+      if (!active) return;
       clearTimeout(t);
       t = setTimeout(async () => {
         await refreshPlayback();
@@ -458,6 +466,7 @@ export function AppProvider({ children }) {
     schedule();
     document.addEventListener('visibilitychange', onVisible);
     return () => {
+      active = false;
       clearTimeout(t);
       document.removeEventListener('visibilitychange', onVisible);
     };
