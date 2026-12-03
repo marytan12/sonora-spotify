@@ -1,30 +1,5 @@
 import { parseCanvasUrls } from '../src/canvas-response.js';
-
-const publicProvider = 'https://www.canvasdownloader.com/canvas';
-
-async function lookupCanvas(trackId, upstream) {
-  const url = new URL(upstream || publicProvider);
-  if (upstream) url.searchParams.set('trackId', trackId);
-  else url.searchParams.set('link', `spotify:track:${trackId}`);
-  const response = await fetch(url, { signal: AbortSignal.timeout(6000) });
-  if (!response.ok) {
-    console.warn('Canvas: HTTP del proveedor', response.status);
-    throw new Error('Error del proveedor de Canvas');
-  }
-
-  if (upstream) return parseCanvasUrls(await response.json());
-
-  // La fuente pública devuelve una página de resultado y el vídeo sigue en la CDN de Spotify.
-  const html = await response.text();
-  const video = html.match(/<video\b[^>]*>[\s\S]*?<\/video>/i)?.[0];
-  const src = video?.match(/<source\b[^>]*\ssrc="(https:\/\/canvaz\.scdn\.co\/[^"\s]+\.mp4)"[^>]*>/i)?.[1];
-  if (src) return [{ canvasUrl: src }];
-  if (/class="error__Secondary">This track doesn't have a Canvas<\/h3>/i.test(html)) return [];
-  // La fuente también puede listar un Canvas estático. Sonora reproduce los vídeos.
-  if (/<img\b[^>]*\ssrc="https:\/\/canvaz\.scdn\.co\/[^"\s]+\.(?:jpe?g|png)"/i.test(html)) return [];
-  console.warn('Canvas: página de resultado desconocida');
-  throw new Error('Respuesta de Canvas desconocida');
-}
+import { publicCanvasUrl, readPublicCanvas } from '../src/canvas-provider.js';
 
 export async function serveCanvas(req, res, upstream) {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -42,7 +17,14 @@ export async function serveCanvas(req, res, upstream) {
     return send(400, { error: 'trackId no válido', canvasesList: [] });
   }
   try {
-    const canvasesList = await lookupCanvas(trackId, upstream);
+    const url = upstream ? new URL(upstream) : publicCanvasUrl(trackId);
+    if (upstream) url.searchParams.set('trackId', trackId);
+    const response = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    if (!upstream && response.status === 403) {
+      return send(502, { error: 'El proveedor requiere una consulta desde el navegador', publicFallback: true, canvasesList: [] });
+    }
+    if (!response.ok) return send(502, { error: `Servicio de Canvas: ${response.status}`, canvasesList: [] });
+    const canvasesList = upstream ? parseCanvasUrls(await response.json()) : await readPublicCanvas(response);
     res.setHeader('Cache-Control', canvasesList.length ? 's-maxage=3600' : 's-maxage=60');
     return send(200, { canvasesList });
   } catch (error) {

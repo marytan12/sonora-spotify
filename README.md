@@ -68,6 +68,7 @@ compilador de C# de .NET Framework 4, incluido en Windows). La web también es i
 
 - **Canvas**: la API pública de Spotify no incluye estos vídeos. Sonora consulta la página pública de
   [Canvas Downloader](https://www.canvasdownloader.com/) y reproduce el vídeo desde la CDN de Spotify.
+  Si el proveedor rechaza la consulta desde Vercel, Sonora repite la búsqueda desde el navegador.
   Vite y Vercel comparten la ruta `/api/canvas`. Para usar otro proveedor, define `CANVAS_UPSTREAM`
   en `.env.local` para Vite o en el proyecto de Vercel. El proveedor recibe `?trackId=…` y devuelve
   JSON con `canvasesList`, `data.canvasesList` o `canvasUrl`. Si no hay vídeo o falla la carga, se muestra la portada.

@@ -1,6 +1,7 @@
 // Utilidades para que el arte (portadas, fotos de artista, Canvas) mande en la interfaz.
 import { useEffect, useState } from 'react';
 import { parseCanvasUrls } from './canvas-response.js';
+import { publicCanvasUrl, readPublicCanvas } from './canvas-provider.js';
 
 // ---------- Color dominante de una imagen ----------
 const colorCache = new Map();
@@ -178,6 +179,17 @@ async function fetchCanvas(trackId) {
   const url = new URL(CANVAS_API, window.location.href);
   url.searchParams.set('trackId', trackId);
   const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  if (res.status === 502 && CANVAS_API === '/api/canvas') {
+    const body = await res.json().catch(() => null);
+    if (body?.publicFallback) {
+      const response = await fetch(publicCanvasUrl(trackId), {
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        signal: AbortSignal.timeout(6000),
+      });
+      return (await readPublicCanvas(response))[0]?.canvasUrl ?? null;
+    }
+  }
   if (!res.ok) throw new Error(`Canvas HTTP ${res.status}`);
   return parseCanvasUrls(await res.json())[0]?.canvasUrl ?? null;
 }
