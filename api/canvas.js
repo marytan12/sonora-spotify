@@ -7,7 +7,10 @@ async function lookupCanvas(trackId, upstream) {
   if (upstream) url.searchParams.set('trackId', trackId);
   else url.searchParams.set('link', `spotify:track:${trackId}`);
   const response = await fetch(url, { signal: AbortSignal.timeout(6000) });
-  if (!response.ok) throw new Error(`Canvas HTTP ${response.status}`);
+  if (!response.ok) {
+    console.warn('Canvas: HTTP del proveedor', response.status);
+    throw new Error('Error del proveedor de Canvas');
+  }
 
   if (upstream) return parseCanvasUrls(await response.json());
 
@@ -19,6 +22,7 @@ async function lookupCanvas(trackId, upstream) {
   if (/class="error__Secondary">This track doesn't have a Canvas<\/h3>/i.test(html)) return [];
   // La fuente también puede listar un Canvas estático. Sonora reproduce los vídeos.
   if (/<img\b[^>]*\ssrc="https:\/\/canvaz\.scdn\.co\/[^"\s]+\.(?:jpe?g|png)"/i.test(html)) return [];
+  console.warn('Canvas: página de resultado desconocida');
   throw new Error('Respuesta de Canvas desconocida');
 }
 
@@ -41,7 +45,8 @@ export async function serveCanvas(req, res, upstream) {
     const canvasesList = await lookupCanvas(trackId, upstream);
     res.setHeader('Cache-Control', canvasesList.length ? 's-maxage=3600' : 's-maxage=60');
     return send(200, { canvasesList });
-  } catch {
+  } catch (error) {
+    console.warn('Canvas: fallo de consulta', upstream ? 'personalizado' : 'público', error.name, error.cause?.code);
     return send(502, { error: 'Servicio de Canvas no disponible', canvasesList: [] });
   }
 }
