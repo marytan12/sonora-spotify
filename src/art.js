@@ -179,19 +179,17 @@ async function fetchCanvas(trackId) {
   const url = new URL(CANVAS_API, window.location.href);
   url.searchParams.set('trackId', trackId);
   const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
-  if (res.status === 502 && CANVAS_API === '/api/canvas') {
-    const body = await res.json().catch(() => null);
-    if (body?.publicFallback) {
-      const response = await fetch(publicCanvasUrl(trackId), {
-        credentials: 'omit',
-        referrerPolicy: 'no-referrer',
-        signal: AbortSignal.timeout(6000),
-      });
-      return (await readPublicCanvas(response))[0]?.canvasUrl ?? null;
-    }
-  }
   if (!res.ok) throw new Error(`Canvas HTTP ${res.status}`);
-  return parseCanvasUrls(await res.json())[0]?.canvasUrl ?? null;
+  const body = await res.json();
+  if (CANVAS_API === '/api/canvas' && body?.publicFallback === true) {
+    const response = await fetch(publicCanvasUrl(trackId), {
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      signal: AbortSignal.timeout(6000),
+    });
+    return (await readPublicCanvas(response))[0]?.canvasUrl ?? null;
+  }
+  return parseCanvasUrls(body)[0]?.canvasUrl ?? null;
 }
 
 /** Canvas de una canción: { url, error }. Los fallos del servicio no se guardan en caché */

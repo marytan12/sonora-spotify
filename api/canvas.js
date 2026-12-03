@@ -21,7 +21,8 @@ export async function serveCanvas(req, res, upstream) {
     if (upstream) url.searchParams.set('trackId', trackId);
     const response = await fetch(url, { signal: AbortSignal.timeout(6000) });
     if (!upstream && response.status === 403) {
-      return send(502, { error: 'El proveedor requiere una consulta desde el navegador', publicFallback: true, canvasesList: [] });
+      res.setHeader('Cache-Control', 's-maxage=60');
+      return send(200, { publicFallback: true, canvasesList: [] });
     }
     if (!response.ok) return send(502, { error: `Servicio de Canvas: ${response.status}`, canvasesList: [] });
     const canvasesList = upstream ? parseCanvasUrls(await response.json()) : await readPublicCanvas(response);
