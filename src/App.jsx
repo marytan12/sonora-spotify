@@ -127,6 +127,7 @@ function Shell() {
   const [creating, setCreating] = useState(false);
   const View = VIEWS[route.name] || Home;
   const art = imgOf(playback?.item?.album || playback?.item, 'sm');
+  useTabIcon(playback?.is_playing && playback.item?.type === 'track' ? art : null);
   const songColor = useArtColor(art);
   // Color de acento de toda la app: el de lo que suena o uno fijo elegido en Ajustes
   const ambient = settings.accent === 'art' ? songColor || '110 90 170' : hexRgb(settings.accent);
@@ -174,4 +175,27 @@ function Shell() {
       {creating && <CreatePlaylistModal onClose={() => setCreating(false)} />}
     </div>
   );
+}
+
+function useTabIcon(cover) {
+  useEffect(() => {
+    if (!cover) return;
+    const icon = document.querySelector('link[rel="icon"]');
+    if (!icon) return;
+
+    const defaultHref = icon.getAttribute('href');
+    const defaultType = icon.getAttribute('type');
+    const image = new Image();
+    image.onload = () => {
+      icon.removeAttribute('type');
+      icon.href = cover;
+    };
+    image.src = cover;
+
+    return () => {
+      image.onload = null;
+      icon.setAttribute('href', defaultHref);
+      if (defaultType) icon.setAttribute('type', defaultType);
+    };
+  }, [cover]);
 }

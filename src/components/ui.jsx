@@ -56,12 +56,11 @@ export function useAsync(fn, deps, key) {
   return { ...state, reload: () => setN((x) => x + 1) };
 }
 
-// Iconos: Ionicons (MIT, estilo iOS). Los SF Symbols de Apple no se pueden usar fuera de sus plataformas.
-const files = import.meta.glob('/node_modules/ionicons/dist/svg/{home,search,library,play,pause,play-forward,play-back,shuffle,repeat,heart,heart-outline,add,list,laptop-outline,volume-high,volume-mute,trash-outline,ellipsis-horizontal,person,create-outline,close,chevron-up,chevron-down,log-out-outline,musical-notes,chatbubble-ellipses-outline,settings-outline,expand,image-outline,chevron-back,chevron-forward,mic-outline,information-circle-outline,disc-outline,person-outline,alert-circle-outline,contract,refresh-outline,checkmark,sparkles,share-outline,download-outline,logo-windows,reorder-three}.svg', { query: '?raw', import: 'default', eager: true });
+// Iconos de la interfaz de Ionicons (MIT).
+const files = import.meta.glob('/node_modules/ionicons/dist/svg/{home,search,library,shuffle,repeat,heart,heart-outline,add,list,laptop-outline,volume-high,volume-mute,trash-outline,ellipsis-horizontal,person,create-outline,close,chevron-up,chevron-down,log-out-outline,musical-notes,chatbubble-ellipses-outline,settings-outline,expand,image-outline,chevron-back,chevron-forward,mic-outline,information-circle-outline,disc-outline,person-outline,alert-circle-outline,contract,refresh-outline,checkmark,sparkles,share-outline,download-outline,logo-windows,reorder-three}.svg', { query: '?raw', import: 'default', eager: true });
 const svgOf = (f) => files[`/node_modules/ionicons/dist/svg/${f}.svg`] || '';
 const ICONS = {
-  home: 'home', search: 'search', library: 'library', play: 'play', pause: 'pause',
-  next: 'play-forward', prev: 'play-back', shuffle: 'shuffle', repeat: 'repeat',
+  home: 'home', search: 'search', library: 'library', shuffle: 'shuffle', repeat: 'repeat',
   heart: 'heart', heartOutline: 'heart-outline', plus: 'add', queue: 'list', devices: 'laptop-outline',
   volume: 'volume-high', mute: 'volume-mute', trash: 'trash-outline', dots: 'ellipsis-horizontal',
   user: 'person', edit: 'create-outline', close: 'close', up: 'chevron-up', down: 'chevron-down',
@@ -72,11 +71,36 @@ const ICONS = {
   alert: 'alert-circle-outline', contract: 'contract', refresh: 'refresh-outline', check: 'checkmark',
   sparkles: 'sparkles', share: 'share-outline', download: 'download-outline', windows: 'logo-windows', reorder: 'reorder-three',
 };
+const skipShape = (
+  <>
+    <path d="M3 5.2c0-1.1 1.2-1.8 2.2-1.2l11 6.8a1.4 1.4 0 0 1 0 2.4L5.2 20c-1 .6-2.2-.1-2.2-1.2z" />
+    <rect x="18" y="4" width="3" height="16" rx="1.25" />
+  </>
+);
+const transportShapes = {
+  play: <path d="M6 4.7c0-1.2 1.3-1.9 2.3-1.3l12 7.3a1.5 1.5 0 0 1 0 2.6l-12 7.3c-1 .6-2.3-.1-2.3-1.3z" />,
+  pause: (
+    <>
+      <rect x="5.5" y="3.5" width="4.5" height="17" rx="1.5" />
+      <rect x="14" y="3.5" width="4.5" height="17" rx="1.5" />
+    </>
+  ),
+  next: skipShape,
+  prev: <g transform="translate(24 0) scale(-1 1)">{skipShape}</g>,
+};
 const cache = {};
 export function Icon({ name, size = 20, className = '', ...rest }) {
+  const props = { className: `icon ${className}`, style: { width: size, height: size }, ...rest };
+  if (Object.hasOwn(transportShapes, name)) {
+    return (
+      <span {...props}>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">{transportShapes[name]}</svg>
+      </span>
+    );
+  }
   const file = ICONS[name] || name;
   const html = (cache[file] ??= svgOf(file).replace('<svg ', '<svg aria-hidden="true" focusable="false" '));
-  return <span className={`icon ${className}`} style={{ width: size, height: size }} dangerouslySetInnerHTML={{ __html: html }} {...rest} />;
+  return <span {...props} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 export function Artists({ artists = [] }) {
