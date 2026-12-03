@@ -265,7 +265,7 @@ export default function NowPlaying({ onClose, clock, viaTransition }) {
       {panel === 'devices' && <DeviceList />}
       {panel === 'credits' && <Credits item={item} />}
       {panel === 'settings' && (
-        <Settings prefs={prefs} set={set} canvas={canvas} canvasError={canvasState.error} onRetryCanvas={canvasState.retry} isTrack={isTrack} />
+        <Settings prefs={prefs} set={set} canvas={canvas} canvasError={canvasState.error} canvasLoading={canvasState.loading} onRetryCanvas={canvasState.retry} isTrack={isTrack} />
       )}
     </section>
   );
@@ -316,7 +316,7 @@ export default function NowPlaying({ onClose, clock, viaTransition }) {
         {bgLayers.map((k) => (
           <div key={k} className={`np-bg-layer is-${k[0]}`}>
             {k.startsWith('v:') ? (
-              <video src={k.slice(2)} autoPlay loop muted playsInline />
+              <video src={k.slice(2)} autoPlay loop muted playsInline onError={() => k === bgKey && canvasState.onMediaError(canvas)} />
             ) : k.startsWith('g:') || k.startsWith('s:') ? (
               <div className="np-bg-fill" />
             ) : (
@@ -367,7 +367,7 @@ export default function NowPlaying({ onClose, clock, viaTransition }) {
       {canvasState.error && !canvasNoticeHidden && (
         <div className="np-notice" role="status">
           <Icon name="alert" size={16} />
-          <span>El servicio de Canvas no responde: se muestra la portada.</span>
+          <span>No se pudo cargar el Canvas. Se muestra la portada.</span>
           <button type="button" onClick={canvasState.retry}>
             Reintentar
           </button>
@@ -408,7 +408,7 @@ export default function NowPlaying({ onClose, clock, viaTransition }) {
               <div className={`np-artwork ${canvasCover ? 'has-canvas' : ''}`}>
                 <div className="np-artwork-inner">
                   {canvasCover ? (
-                    <video key={canvas} className="np-fade" src={canvas} autoPlay loop muted playsInline poster={art} />
+                    <video key={canvas} className="np-fade" src={canvas} autoPlay loop muted playsInline poster={art} onError={() => canvasState.onMediaError(canvas)} />
                   ) : art ? (
                     // Al abrir con transición, la portada ya llega creciendo desde la barra: el fundido es solo al cambiar de canción
                     <img key={art} className={viaTransition && art === firstArt.current ? '' : 'np-fade'} src={art} alt={item?.album?.name || item?.name || ''} />

@@ -1,5 +1,6 @@
 // Utilidades para que el arte (portadas, fotos de artista, Canvas) mande en la interfaz.
 import { useEffect, useState } from 'react';
+import { parseCanvasUrls } from './canvas-response.js';
 
 // ---------- Color dominante de una imagen ----------
 const colorCache = new Map();
@@ -173,18 +174,12 @@ const canvasCache = new Map();
 export const canvasEnabled = !!CANVAS_API;
 
 const canvasPending = new Map();
-class CanvasServiceError extends Error {}
-
 async function fetchCanvas(trackId) {
-  let res;
-  try {
-    res = await fetch(`${CANVAS_API}?trackId=${encodeURIComponent(trackId)}`);
-  } catch {
-    throw new CanvasServiceError('sin conexión');
-  }
-  if (res.status >= 500 || res.status === 429) throw new CanvasServiceError(`HTTP ${res.status}`);
-  const data = res.ok ? await res.json().catch(() => null) : null;
-  return data?.canvasesList?.[0]?.canvasUrl || data?.canvasUrl || null;
+  const url = new URL(CANVAS_API, window.location.href);
+  url.searchParams.set('trackId', trackId);
+  const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  if (!res.ok) throw new Error(`Canvas HTTP ${res.status}`);
+  return parseCanvasUrls(await res.json())[0]?.canvasUrl ?? null;
 }
 
 /** Canvas de una canción: { url, error }. Los fallos del servicio no se guardan en caché */
@@ -242,17 +237,33 @@ export function warmVideo(url) {
 
 /** { url, error, loading, retry } del Canvas de la canción */
 export function useCanvas(trackId) {
-  const [state, setState] = useState({ url: null, error: false, loading: false });
+  const [state, setState] = useState(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (!CANVAS_API || !trackId) return setState({ url: null, error: false, loading: false });
+    if (!CANVAS_API || !trackId) return;
     let alive = true;
-    const cached = canvasCache.get(trackId);
-    setState({ url: cached ?? null, error: false, loading: !canvasCache.has(trackId) });
-    loadCanvas(trackId).then((r) => alive && setState({ ...r, loading: false }));
+    loadCanvas(trackId).then((result) => {
+      if (alive) setState({ ...result, trackId, attempt });
+    });
     return () => {
       alive = false;
     };
   }, [trackId, attempt]);
-  return { ...state, retry: () => setAttempt((n) => n + 1) };
+  const enabled = !!(CANVAS_API && trackId);
+  const current = enabled && state?.trackId === trackId && state.attempt === attempt ? state : null;
+  return {
+    url: current?.url ?? null,
+    error: current?.error ?? false,
+    loading: enabled && !current,
+    retry() {
+      canvasCache.delete(trackId);
+      setAttempt((n) => n + 1);
+    },
+    onMediaError(url) {
+      if (canvasCache.get(trackId) === url) canvasCache.delete(trackId);
+      setState((result) => result?.trackId === trackId && result.attempt === attempt && result.url === url
+        ? { ...result, url: null, error: true }
+        : result);
+    },
+  };
 }

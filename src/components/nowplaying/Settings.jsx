@@ -57,12 +57,12 @@ function More({ title, children }) {
   );
 }
 
-export default function Settings({ prefs, set, canvas, canvasError, onRetryCanvas, isTrack }) {
+export default function Settings({ prefs, set, canvas, canvasError, canvasLoading, onRetryCanvas, isTrack }) {
   const canvasHint =
-    prefs.canvas === 'none' || !isTrack
+    prefs.canvas === 'none' || !isTrack || canvasLoading
       ? null
       : canvasError
-        ? 'El servicio de Canvas no responde ahora mismo: se muestra la portada.'
+        ? 'No se pudo cargar el Canvas. Se muestra la portada.'
         : canvas
           ? null
           : 'Esta canción no tiene Canvas: se usa la portada.';

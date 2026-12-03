@@ -66,10 +66,11 @@ compilador de C# de .NET Framework 4, incluido en Windows). La web también es i
 
 ## Canvas y letras
 
-- **Canvas**: Spotify no ofrece los Canvas en su API oficial. `api/canvas.js` (función de Vercel) los pide a un servicio
-  comunitario no oficial ([spotify-canva.vercel.app](https://spotify-canva.vercel.app/)). Puedes cambiar el origen con la
-  variable `CANVAS_UPSTREAM`, por ejemplo si despliegas tu propia instancia de
-  [Paxsenix0/Spotify-Canvas-API](https://github.com/Paxsenix0/Spotify-Canvas-API). Si el servicio falla, se muestra la portada.
+- **Canvas**: la API pública de Spotify no incluye estos vídeos. Sonora consulta la página pública de
+  [Canvas Downloader](https://www.canvasdownloader.com/) y reproduce el vídeo desde la CDN de Spotify.
+  Vite y Vercel comparten la ruta `/api/canvas`. Para usar otro proveedor, define `CANVAS_UPSTREAM`
+  en `.env.local` para Vite o en el proyecto de Vercel. El proveedor recibe `?trackId=…` y devuelve
+  JSON con `canvasesList`, `data.canvasesList` o `canvasUrl`. Si no hay vídeo o falla la carga, se muestra la portada.
 - **Letras**: se piden a la vez a dos fuentes y se usa la mejor:
   1. [NetEase Cloud Music](https://music.163.com) palabra a palabra (formato YRC) si la canción cuadra en nombre, artista
      y duración (±2 s). Es una API no oficial y sin clave; el navegador no puede llamarla directamente, así que pasa por

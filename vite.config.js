@@ -1,5 +1,6 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
+import { serveCanvas } from './api/canvas.js';
 import { lookupLyrics, parseQuery } from './api/_netease.js';
 
 // En desarrollo, /api/lyrics la responde este mismo servidor con el código de api/lyrics.js
@@ -23,17 +24,20 @@ const devLyrics = {
   },
 };
 
+function localCanvas(upstream) {
+  const install = ({ middlewares }) => {
+    middlewares.use('/api/canvas', (req, res) => serveCanvas(req, res, upstream));
+  };
+  return { name: 'sonora-local-canvas', configureServer: install, configurePreviewServer: install };
+}
+
 // Spotify no acepta "localhost" como redirect URI: usamos 127.0.0.1
-// En desarrollo, /api/canvas se redirige al servicio de Canvas (en producción lo hace api/canvas.js)
-export default defineConfig({
-  plugins: [react(), devLyrics],
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), devLyrics, localCanvas(loadEnv(mode, process.cwd(), 'CANVAS_').CANVAS_UPSTREAM?.trim())],
   server: {
     host: '127.0.0.1',
     port: 5173,
     strictPort: true,
-    proxy: {
-      '/api/canvas': { target: 'https://spotify-canva.vercel.app', changeOrigin: true },
-    },
   },
   preview: { host: '127.0.0.1', port: 5173, strictPort: true },
-});
+}));
